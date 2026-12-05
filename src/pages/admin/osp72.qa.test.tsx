@@ -234,6 +234,7 @@ describe('UserDevicesPage destructive actions', () => {
   it('the own account cannot be disabled (button disabled, no dialog, no request)', async () => {
     const api = devicesApi();
     const self = adminUser({ id: ADMIN_ID, role: 'administrator' });
+    api.listUsers.mockResolvedValue({ ok: true, status: 200, data: { users: [self], limit: 100, offset: 0 } });
     const { user } = renderAdmin(`/admin/users/${ADMIN_ID}`, { api, state: { user: self } });
     const button = await screen.findByRole('button', { name: 'Hesabı devre dışı bırak ve tüm oturumları kapat' });
     expect(button).toBeDisabled();

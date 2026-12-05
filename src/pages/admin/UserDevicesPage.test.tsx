@@ -54,7 +54,8 @@ describe('UserDevicesPage', () => {
     const { api } = setup();
     const table = await devicesTable();
     expect(api.listDevices).toHaveBeenCalledWith(USER_ID);
-    expect(api.listUsers).not.toHaveBeenCalled(); // summary came from the navigation state
+    // The navigation state is only a first paint; the summary is always read again.
+    expect(api.listUsers).toHaveBeenCalledOnce();
     const rows = within(table).getAllByRole('row');
     expect(within(rows[0]).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
       'Cihaz adı',
@@ -206,6 +207,38 @@ describe('UserDevicesPage', () => {
       { limit: 100, offset: 0 },
       { limit: 100, offset: 100 },
     ]);
+  });
+
+  it('a stale navigation state (account disabled since) never offers the wrong account action', async () => {
+    // History keeps `location.state` across a reload / back-forward: it still says "active".
+    const api = makeAdminApi();
+    api.listDevices.mockResolvedValue({ ok: true, status: 200, data: { devices: [] } });
+    let answer: (value: Awaited<ReturnType<typeof api.listUsers>>) => void = () => {};
+    api.listUsers.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderAdmin(`/admin/users/${USER_ID}`, { api, state: { user: adminUser({ is_active: true }) } });
+    // First paint from the state, but no account action until the server answered.
+    expect(await screen.findByRole('heading', { name: 'Ayşe Yılmaz' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hesabı/ })).not.toBeInTheDocument();
+    answer({ ok: true, status: 200, data: { users: [adminUser({ is_active: false })], limit: 100, offset: 0 } });
+    expect(await screen.findByRole('button', { name: 'Hesabı yeniden etkinleştir' })).toBeInTheDocument();
+    expect(screen.getByText('Devre dışı')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Hesabı devre dışı bırak ve tüm oturumları kapat' })).not.toBeInTheDocument();
+  });
+
+  it('a failed summary read can be retried; the stale status is never shown meanwhile', async () => {
+    const api = makeAdminApi();
+    api.listDevices.mockResolvedValue({ ok: true, status: 200, data: { devices: [] } });
+    api.listUsers
+      .mockResolvedValueOnce({ ok: false, error: { kind: 'NETWORK_ERROR' } })
+      .mockResolvedValueOnce({ ok: true, status: 200, data: { users: [adminUser({ is_active: false })], limit: 100, offset: 0 } });
+    const { user } = renderAdmin(`/admin/users/${USER_ID}`, { api, state: { user: adminUser({ is_active: true }) } });
+    expect(screen.queryByText('Etkin')).not.toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sunucuya ulaşılamadı.');
+    expect(screen.queryByRole('button', { name: /Hesabı/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tekrar dene' }));
+    expect(await screen.findByRole('button', { name: 'Hesabı yeniden etkinleştir' })).toBeInTheDocument();
+    expect(screen.getByText('Devre dışı')).toBeInTheDocument();
+    expect(api.listUsers).toHaveBeenCalledTimes(2);
   });
 
   it('says the user was not found when the scan ends without a match', async () => {
