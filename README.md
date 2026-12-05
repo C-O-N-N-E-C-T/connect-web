@@ -256,6 +256,23 @@ npm test
 
 Tests cover the login flow and error mapping, role routing, JWT claim reading, the session client, the API client error table, forced sign-out, the AuthProvider (reload, `/auth/me`, interrupted logout), the logout flow, the revocation scenario (AC-19), the cross-tab sign-out (R21), the login and panel screens, and the administrator screens (admin API client, error mapping, paging, audit filters, dialogs, user list, create user, devices and account actions, audit log). Admin page tests use a fake `AdminApi` (`src/test/adminTestUtils.tsx`). Tests use a fixed test environment defined in `vite.config.ts`, so they do not need a real `.env`.
 
+## Continuous Integration (OSP-94)
+
+`.github/workflows/ci.yml` runs on every pull request to `main`, on every push to `main`, and on manual dispatch. It uses no repository secrets.
+
+| Job | Steps |
+| --- | --- |
+| `check` | `npm ci` → `npm run typecheck` → `npm test` → `npm run build` |
+
+- Tests use the fixed test environment in `vite.config.ts`, so they need no `.env`.
+- `vite.config.ts` stops a build when `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` or `VITE_API_BASE_URL` is missing, so the build step sets obvious public placeholder values (`https://ci-placeholder.supabase.co`, ...). The CI build output is not deployed or uploaded. Real values only ever live in the local `.env` or the hosting provider.
+
+## Releases and Versioning
+
+- Versions follow [Semantic Versioning](https://semver.org/). Tags are annotated, use the form `vMAJOR.MINOR.PATCH`, and point at a commit on `main` that passed CI.
+- `package.json` `version` matches the latest tag. Every tag gets a GitHub Release and an entry in [CHANGELOG.md](CHANGELOG.md).
+- `v0.4.0` is the first tag. It is shared by `connect-backend`, `connect-web` and `connect-mobile` (Jira OSP-94 / VCTL-2). Earlier work was not tagged.
+
 ## Conventions
 
 - **Language:** UI text is Turkish. Code, comments, and this README are English.
