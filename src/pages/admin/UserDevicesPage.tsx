@@ -99,9 +99,15 @@ function UserDevices({
   const accountHeadingRef = useRef<HTMLHeadingElement>(null);
   const focusAfterCloseRef = useRef<HTMLElement | null>(null);
   const returnFocus = () => focusAfterCloseRef.current;
+  // The navigation state is only a first paint: history keeps it across reloads and back /
+  // forward, so it can be out of date (e.g. the account was disabled since). The account actions
+  // are offered only once the summary was read from the server (`verified`).
   const [summary, setSummary] = useState<Summary>(() =>
     stateUser?.id === userId ? { status: 'ready', user: stateUser } : { status: 'loading' },
   );
+  const [verified, setVerified] = useState(false);
+  /** Bumped by "Tekrar dene" after a failed summary read (only while not `verified`). */
+  const [summaryKey, setSummaryKey] = useState(0);
   const [devices, setDevices] = useState<Devices>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -111,16 +117,23 @@ function UserDevices({
   const deviceSeq = useRef(0);
 
   useEffect(() => {
-    if (summary.status === 'ready') return;
     let active = true;
     void findUser(api, userId).then((found) => {
-      if (active) setSummary(found);
+      if (!active) return;
+      setSummary(found);
+      setVerified(found.status === 'ready');
     });
     return () => {
       active = false;
     };
-    // Only on mount: later account changes update the summary locally.
-  }, [api, userId]);
+    // On mount and on "Tekrar dene" only: later account changes update the summary locally
+    // (actions wait for `verified`, so this read never overwrites the result of an action).
+  }, [api, userId, summaryKey]);
+
+  function retrySummary() {
+    setSummary({ status: 'loading' });
+    setSummaryKey((key) => key + 1);
+  }
 
   useEffect(() => {
     const current = ++deviceSeq.current;
@@ -194,16 +207,26 @@ function UserDevices({
       <p>{backLink}</p>
       {summary.status === 'loading' && <p role="status">Yükleniyor…</p>}
       {summary.status === 'error' && summary.message !== null && (
-        <div role="alert" className="banner-error">
-          {summary.message}
-        </div>
+        <>
+          <div role="alert" className="banner-error">
+            {summary.message}
+          </div>
+          {summary.message !== NOT_FOUND && (
+            <p>
+              <button type="button" className="button-secondary" onClick={retrySummary}>
+                Tekrar dene
+              </button>
+            </p>
+          )}
+        </>
       )}
       {user && (
         <div className="user-summary">
           <h2>{user.full_name ?? user.email ?? user.id}</h2>
           <p>{user.email ?? '—'}</p>
           <p>
-            {roleLabel(user.role)} · <AccountStatus active={user.is_active} />
+            {/* The status from the navigation state may be stale: shown only once verified. */}
+            {roleLabel(user.role)} · {verified ? <AccountStatus active={user.is_active} /> : '…'}
           </p>
         </div>
       )}
@@ -301,8 +324,9 @@ function UserDevices({
         <h3 id="account-heading" ref={accountHeadingRef} tabIndex={-1}>
           Hesap işlemleri
         </h3>
-        {summary.status === 'loading' && <p role="status">Yükleniyor…</p>}
+        {(summary.status === 'loading' || (user && !verified)) && <p role="status">Yükleniyor…</p>}
         {user &&
+          verified &&
           (user.is_active ? (
             <>
               <p>
