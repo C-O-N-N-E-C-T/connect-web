@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- OSP-95: production `Dockerfile` (Vite build on Node 26 Alpine, then unprivileged nginx with SPA fallback and `/healthz`), allowlist `.dockerignore` and `nginx/default.conf`. Run together with the backend through connect-backend's `docker-compose.yml`.
+
 ## [0.4.0] - 2026-12-05
 
 First tagged release (Jira OSP-94, VCTL-2). The same version is tagged in connect-backend and connect-mobile.

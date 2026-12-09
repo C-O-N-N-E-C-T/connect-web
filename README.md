@@ -66,6 +66,29 @@ Rules:
 | `npm test` | Runs the test suite once. |
 | `npm run preview` | Serves the production build locally. |
 
+## Docker (OSP-95)
+
+The production image builds the app with Vite and serves `dist/` with unprivileged nginx (port 8080, uid 101). See `Dockerfile` and `nginx/default.conf`.
+
+**Full stack (web + backend + local Supabase):** run `docker compose` from `connect-backend`, which builds this repository from `../connect-web`. See the "Docker (local, OSP-95)" section of the connect-backend README.
+
+**Standalone build:**
+
+```bash
+docker build -t connect-web:local \
+  --build-arg VITE_SUPABASE_URL=http://127.0.0.1:54321 \
+  --build-arg VITE_SUPABASE_ANON_KEY='<local anon key>' \
+  --build-arg VITE_API_BASE_URL=http://localhost:3000 .
+docker run --rm -p 5173:8080 connect-web:local
+```
+
+- `VITE_*` values are public and baked into the JavaScript at build time. Rebuild the image for each environment.
+- Never pass `SUPABASE_SERVICE_ROLE_KEY` or any other secret as a build argument.
+- The URLs are opened by the browser on the host, so use `localhost` / `127.0.0.1`, not `host.docker.internal`.
+- Publish on host port **5173**. The backend's `CORS_ORIGIN` and Supabase's auth `site_url` expect that origin.
+- nginx falls back to `index.html` for client-side routes (`/login`, `/admin/...`). A missing file under `/assets/` returns 404. `GET /healthz` returns `ok`.
+- `.dockerignore` keeps `.env*` files out of the build, because Vite would otherwise read them.
+
 ## Auth session mode
 
 Login uses Supabase directly (`signInWithPassword`). After a successful login the app also registers the browser session with the backend (`POST /api/v1/auth/session`, OSP-60).
@@ -201,6 +224,9 @@ The administrator panel (`/admin/*`, behind `RequireRole action="admin" requireC
 ## Project structure
 
 ```
+Dockerfile                 OSP-95 production image (Vite build -> unprivileged nginx)
+.dockerignore              allowlist; keeps .env* out of the build
+nginx/default.conf         SPA fallback, asset caching, /healthz
 src/
   App.tsx                  routes
   main.tsx                 entry point, imports styles.css
