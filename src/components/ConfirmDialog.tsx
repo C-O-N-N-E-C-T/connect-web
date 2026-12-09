@@ -77,7 +77,7 @@ export function ConfirmDialog({
         </button>
         <button
           type="button"
-          className={tone === 'danger' ? 'button-danger' : undefined}
+          className={tone === 'danger' ? 'button-danger' : 'button-primary'}
           onClick={onConfirm}
           disabled={pending || blocked}
         >

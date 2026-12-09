@@ -36,3 +36,16 @@ export function EyeOffIcon() {
     </svg>
   );
 }
+
+/**
+ * Profile silhouette (head and shoulders): the same shape as the mobile app's `ic_profile_person`
+ * so web and mobile share one profile symbol. Colour comes from `currentColor`.
+ */
+export function ProfileIcon({ size = 24 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
+      <circle cx="12" cy="7.5" r="4.5" fill="currentColor" />
+      <path d="M4 21c0-4.5 3.5-7.5 8-7.5s8 3 8 7.5Z" fill="currentColor" />
+    </svg>
+  );
+}

@@ -1,4 +1,5 @@
 import { AppLayout } from '../components/AppLayout';
+import { useDocumentTitle } from '../components/useDocumentTitle';
 import { RoleGate } from '../auth/RoleGate';
 import { useAuth } from '../auth/AuthProvider';
 import { can } from '../lib/permissions';
@@ -17,6 +18,7 @@ const NOT_IMPLEMENTED = 'Bu işlem henüz uygulanmadı.';
  */
 export function CoordinatorDashboard() {
   const { role } = useAuth();
+  useDocumentTitle('Koordinasyon Paneli');
   // Operasyonel eylemlerin hiçbirine yetkisi olmayan rol (administrator) için salt okunur etiketi.
   const readOnly = !can(role, 'override') && !can(role, 'assign');
 

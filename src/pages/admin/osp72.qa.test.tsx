@@ -35,6 +35,7 @@ function deferred<T>() {
 const logs = (...ids: string[]): ApiResult<AuditLogsResponse> => ({
   ok: true,
   status: 200,
+  // The target id is shown shortened; the full id is in the title.
   data: { logs: ids.map((id) => auditLog({ id, target_record_id: id })), limit: 26, offset: 0 },
 });
 const ID_A = '0aaaaaaa-0000-4000-8000-000000000001';
@@ -91,12 +92,12 @@ describe('AuditLogPage races and canonicalisation', () => {
     const first = deferred<ApiResult<AuditLogsResponse>>();
     api.listAuditLogs.mockReturnValueOnce(first.promise).mockResolvedValueOnce(logs(ID_B));
     const { user } = renderAdmin('/admin/audit-logs', { api });
+    // Choosing an action type applies the filter at once (no Filtrele click needed).
     await user.selectOptions(screen.getByLabelText('İşlem türü'), 'LOGIN');
-    await user.click(screen.getByRole('button', { name: 'Filtrele' }));
-    expect(await screen.findByText(ID_B)).toBeInTheDocument();
+    expect(await screen.findByTitle(ID_B)).toBeInTheDocument();
     await act(async () => first.resolve(logs(ID_A)));
-    expect(screen.queryByText(ID_A)).not.toBeInTheDocument();
-    expect(screen.getByText(ID_B)).toBeInTheDocument();
+    expect(screen.queryByTitle(ID_A)).not.toBeInTheDocument();
+    expect(screen.getByTitle(ID_B)).toBeInTheDocument();
   });
 
   it('a late ERROR for old filters does not replace the newer rows with an alert', async () => {
@@ -105,7 +106,7 @@ describe('AuditLogPage races and canonicalisation', () => {
     api.listAuditLogs.mockReturnValueOnce(first.promise).mockResolvedValueOnce(logs(ID_B));
     const { user } = renderAdmin('/admin/audit-logs', { api });
     await user.click(screen.getByRole('button', { name: 'Filtrele' })); // same URL -> reload
-    expect(await screen.findByText(ID_B)).toBeInTheDocument();
+    expect(await screen.findByTitle(ID_B)).toBeInTheDocument();
     await act(async () => first.resolve({ ok: false, error: { kind: 'SERVER_ERROR', status: 500 } }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -153,7 +154,7 @@ describe('AuditLogPage races and canonicalisation', () => {
     );
     const { user } = renderStrict('/admin/audit-logs?action_type=LOGIN', api);
     await user.click(await screen.findByRole('button', { name: 'Sonraki' }));
-    expect(await screen.findByText(ID_B)).toBeInTheDocument();
+    expect(await screen.findByTitle(ID_B)).toBeInTheDocument();
     expect(currentLocation(screen)).toBe('/admin/audit-logs?action_type=LOGIN&page=2');
     expect(api.listAuditLogs).toHaveBeenLastCalledWith({ action_type: 'LOGIN' }, { limit: 26, offset: 25 });
   });
@@ -269,7 +270,7 @@ describe('CreateUserDialog double submit', () => {
     await user.type(screen.getByLabelText('Ad Soyad'), 'Mehmet Kaya');
     await user.type(screen.getByLabelText('E-posta'), 'mehmet@example.com');
     await user.type(screen.getByLabelText('Geçici şifre'), 'GüçlüŞifre123');
-    await user.selectOptions(screen.getByLabelText('Rol'), 'rescuer');
+    await user.selectOptions(within(screen.getByRole('dialog')).getByLabelText('Rol'), 'rescuer');
     await user.dblClick(screen.getByRole('button', { name: 'Oluştur' }));
     await screen.findByText('Hesap oluşturuldu: mehmet@example.com');
     expect(api.createUser).toHaveBeenCalledTimes(1);
@@ -284,7 +285,7 @@ describe('CreateUserDialog double submit', () => {
     await user.type(screen.getByLabelText('Ad Soyad'), 'Mehmet Kaya');
     await user.type(screen.getByLabelText('E-posta'), 'mehmet@example.com');
     await user.type(screen.getByLabelText('Geçici şifre'), 'GüçlüŞifre123');
-    const select = screen.getByLabelText('Rol') as HTMLSelectElement;
+    const select = within(screen.getByRole('dialog')).getByLabelText('Rol') as HTMLSelectElement;
     // DevTools-style tampering: add an option and select it.
     const forged = document.createElement('option');
     forged.value = 'administrator';

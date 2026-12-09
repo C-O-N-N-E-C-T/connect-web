@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- CONNECT mark (components/BrandMark.tsx): seismic wave in a red circle. -->
+  <circle cx="32" cy="32" r="30" fill="#b42328"/>
+  <polyline points="8,34 18,34 23,22 29,46 35,16 41,38 46,34 56,34" fill="none" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

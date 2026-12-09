@@ -60,15 +60,15 @@ describe('UserDevicesPage', () => {
     expect(within(rows[0]).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
       'Cihaz adı',
       'Cihaz kimliği',
-      'Son giriş (UTC)',
+      'Son giriş (TR saati)',
       'Durum',
       'İşlem',
     ]);
     expect(within(rows[1]).getByText('Etkin oturum')).toHaveClass('status-ok');
-    expect(within(rows[1]).getByText('2026-11-25 10:00:00 UTC')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('25.11.2026 13:00:00')).toBeInTheDocument();
     expect(within(rows[2]).getAllByRole('cell')[0]).toHaveTextContent('—');
     expect(within(rows[2]).getByText('Oturum yok')).toHaveClass('status-neutral');
-    expect(within(rows[3]).getByText(/İptal edildi/)).toHaveTextContent('İptal edildi 2026-11-24 12:00:00 UTC');
+    expect(within(rows[3]).getByText(/İptal edildi/)).toHaveTextContent('İptal edildi 24.11.2026 15:00:00');
     expect(within(rows[3]).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Yalnızca bu cihazı iptal et/ })).toHaveLength(2);
     expect(screen.getByRole('heading', { name: 'Ayşe Yılmaz' })).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('UserDevicesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Yalnızca bu cihazı iptal et: Saha telefonu' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Yalnızca bu cihazı iptal et' });
     expect(dialog).toHaveTextContent('diğer cihazları etkilenmez');
-    expect(dialog).toHaveTextContent(DEVICE_ID);
+    expect(dialog).toHaveTextContent('22222222…'); // short id, not the full UUID
     expect(dialog).not.toHaveTextContent('TÜM cihazlarındaki');
     expect(within(dialog).getByRole('button', { name: 'Vazgeç' })).toHaveFocus();
     expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
@@ -332,5 +332,14 @@ describe('UserDevicesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Cihazı iptal et' }));
     expect(await within(screen.getByRole('alertdialog')).findByRole('alert')).toHaveTextContent('Sunucuya ulaşılamadı');
     expect(api.listDevices).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a browser User-Agent as a readable name, the raw text as a tooltip', async () => {
+    const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    setup({ devices: [adminDevice({ device_name: ua })] });
+    const cell = await screen.findByText('Chrome · Windows');
+    expect(cell).toHaveAttribute('title', ua);
+    expect(screen.queryByText(/Mozilla/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yalnızca bu cihazı iptal et: Chrome · Windows' })).toBeInTheDocument();
   });
 });

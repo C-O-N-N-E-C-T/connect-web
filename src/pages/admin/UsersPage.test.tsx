@@ -35,7 +35,7 @@ describe('UsersPage', () => {
     expect(screen.getByRole('link', { name: 'Kullanıcılar' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('renders the rows with labels, status and UTC times; marks the own row', async () => {
+  it('renders the rows with labels, status and Turkey times; marks the own row', async () => {
     const api = withUsers([
       adminUser({ full_name: null, role: 'rescuer', is_active: false }),
       adminUser({ id: ADMIN_ID, email: 'admin@example.com', full_name: 'Yönetici Kişi', role: 'administrator' }),
@@ -48,7 +48,7 @@ describe('UsersPage', () => {
       'E-posta',
       'Rol',
       'Durum',
-      'Oluşturulma (UTC)',
+      'Oluşturulma (TR saati)',
       'İşlem',
     ]);
     expect(within(rows[1]).getAllByRole('cell').map((td) => td.textContent)).toEqual([
@@ -56,7 +56,7 @@ describe('UsersPage', () => {
       'ayse@example.com',
       'Kurtarıcı',
       'Devre dışı',
-      '2026-11-20 08:30:00 UTC',
+      '20.11.2026 11:30:00',
       'Cihazlar ve hesap',
     ]);
     expect(within(rows[2]).getAllByRole('cell')[0]).toHaveTextContent('Yönetici Kişi (siz)');
@@ -126,7 +126,7 @@ describe('CreateUserDialog', () => {
     await user.type(screen.getByLabelText('Ad Soyad'), '  Mehmet Kaya ');
     await user.type(screen.getByLabelText('E-posta'), ' mehmet@example.com ');
     await user.type(screen.getByLabelText('Geçici şifre'), password);
-    await user.selectOptions(screen.getByLabelText('Rol'), 'coordinator');
+    await user.selectOptions(within(screen.getByRole('dialog')).getByLabelText('Rol'), 'coordinator');
   }
 
   it('offers only rescuer and coordinator (no administrator)', async () => {
@@ -207,5 +207,71 @@ describe('CreateUserDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Vazgeç' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(api.createUser).not.toHaveBeenCalled();
+  });
+
+  it('panel header shows the brand, the profile symbol and the signed-in role (login-page look)', async () => {
+    renderAdmin('/admin/users');
+    const header = await screen.findByRole('banner');
+    expect(within(header).getByRole('heading', { level: 1 })).toHaveTextContent('Yönetici Paneli');
+    expect(within(header).getByText('Yönetici')).toHaveClass('panel-user-role');
+    expect(header.querySelector('.brand-mark')).not.toBeNull();
+    expect(header.querySelector('.profile-avatar')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelector('.panel-screen .seismograph')).not.toBeNull();
+  });
+
+  it('searches by name or e-mail in the browser and keeps the search in the URL', async () => {
+    const users = [
+      ...manyUsers(30),
+      adminUser({ id: 'aaaaaaaa-0000-4000-8000-000000000001', full_name: 'İlker Işık', email: 'ilker@example.com', role: 'rescuer' }),
+    ];
+    const api = withUsers(users);
+    const { user } = renderAdmin('/admin/users', { api });
+    await screen.findByRole('table', { name: 'Kullanıcı listesi' });
+    await user.type(screen.getByLabelText('Ara'), 'ışık');
+    expect(currentLocation(screen)).toBe('/admin/users?q=%C4%B1%C5%9F%C4%B1k');
+    const table = await screen.findByRole('table', { name: 'Kullanıcı listesi' });
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(2));
+    expect(within(table).getByText('İlker Işık')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Sayfalama' })).toHaveTextContent('Kayıt 1–1 / 1 sonuç');
+    // The directory is read with the backend maximum page size.
+    expect(api.listUsers).toHaveBeenCalledWith({ limit: 100, offset: 0 });
+  });
+
+  it('filters by role and status from the URL (canonical order)', async () => {
+    const users = manyUsers(30).map((u, i) => ({ ...u, is_active: i % 2 === 0 }));
+    renderAdmin('/admin/users?status=inactive&role=coordinator', { api: withUsers(users) });
+    await waitFor(() => expect(currentLocation(screen)).toBe('/admin/users?role=coordinator&status=inactive'));
+    const table = await screen.findByRole('table', { name: 'Kullanıcı listesi' });
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(16));
+    expect(screen.getByLabelText('Durum')).toHaveValue('inactive');
+    expect(screen.getByRole('navigation', { name: 'Sayfalama' })).toHaveTextContent('Kayıt 1–15 / 15 sonuç');
+  });
+
+  it('shows "no match" for a search without results', async () => {
+    const { user } = renderAdmin('/admin/users', { api: withUsers(manyUsers(3)) });
+    await screen.findByRole('table', { name: 'Kullanıcı listesi' });
+    await user.selectOptions(screen.getByLabelText('Rol'), 'administrator');
+    expect(await screen.findByText('Aramaya uyan kullanıcı yok.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Aramayı temizle' }));
+    expect(currentLocation(screen)).toBe('/admin/users');
+    expect(await screen.findByRole('table', { name: 'Kullanıcı listesi' })).toBeInTheDocument();
+  });
+
+  it('always shows the pager and the row link as a small button', async () => {
+    renderAdmin('/admin/users', { api: withUsers(manyUsers(3)) });
+    const pager = await screen.findByRole('navigation', { name: 'Sayfalama' });
+    expect(pager).toHaveTextContent('Kayıt 1–3 · sayfa başına 25');
+    expect(screen.getAllByRole('link', { name: 'Cihazlar ve hesap' })[0]).toHaveClass('button-link', 'button-link-sm');
+  });
+
+  it('shows and hides the temporary password like the login screen', async () => {
+    const { user } = renderAdmin('/admin/users');
+    await user.click(await screen.findByRole('button', { name: 'Yeni kullanıcı' }));
+    const dialog = screen.getByRole('dialog');
+    const password = within(dialog).getByLabelText('Geçici şifre');
+    expect(password).toHaveAttribute('type', 'password');
+    await user.click(within(dialog).getByRole('button', { name: 'Şifreyi göster' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(within(dialog).getByRole('button', { name: 'Şifreyi gizle' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

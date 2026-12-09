@@ -4,16 +4,22 @@
  * oturumları kapat" have clearly different confirmations; the global one also needs an
  * acknowledgement checkbox. An administrator cannot disable their own account.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthProvider';
 import { useAdminApi, useCurrentDeviceId } from '../../admin/AdminApiContext';
 import { adminErrorMessage, SELF_REVOKE_MESSAGE } from '../../admin/adminErrors';
 import { UUID_PATTERN } from '../../admin/auditFilters';
-import { roleLabel } from '../../admin/labels';
+import { RoleTag } from '../../admin/Tags';
+import { ProfileAvatar } from '../../components/ProfileAvatar';
+import { Notice } from '../../components/Notice';
+import { RelativeTime } from '../../components/RelativeTime';
+import { useDocumentTitle } from '../../components/useDocumentTitle';
 import { AccountStatus } from '../../admin/StatusPill';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { formatUtc } from '../../lib/formatUtc';
+import { formatTurkeyTime, relativeTurkeyTime } from '../../lib/turkeyTime';
+import { shortId } from '../../admin/userDirectory';
+import { friendlyDeviceName } from '../../admin/deviceName';
 import type { AdminApi, AdminDevice, AdminUser } from '../../services/adminApi';
 
 /** The user list is scanned at most this many pages of 100 to find the summary (1000 users). */
@@ -63,12 +69,16 @@ export function UserDevicesPage() {
   const location = useLocation();
   const [navState] = useState(() => readNavState(location.state));
   const backTo = `/admin/users${navState.fromSearch ?? ''}`;
-  const backLink = <Link to={backTo}>← Kullanıcı listesi</Link>;
+  const backLink = (
+    <Link to={backTo} className="button-link is-quiet">
+      ← Kullanıcı listesi
+    </Link>
+  );
 
   if (!valid) {
     return (
       <>
-        <p>{backLink}</p>
+        <p className="page-back">{backLink}</p>
         <div role="alert" className="banner-error">
           Geçersiz kullanıcı kimliği.
         </div>
@@ -114,6 +124,7 @@ function UserDevices({
   const [pending, setPending] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const closeNotice = useCallback(() => setNotice(null), []);
   const deviceSeq = useRef(0);
 
   useEffect(() => {
@@ -201,11 +212,12 @@ function UserDevices({
   }
 
   const user = summary.status === 'ready' ? summary.user : null;
+  useDocumentTitle(user ? (user.full_name ?? user.email ?? 'Kullanıcı') : 'Kullanıcı', 'Yönetici Paneli');
 
   return (
     <>
-      <p>{backLink}</p>
-      {summary.status === 'loading' && <p role="status">Yükleniyor…</p>}
+      <p className="page-back">{backLink}</p>
+      {summary.status === 'loading' && <p role="status" className="loading">Yükleniyor…</p>}
       {summary.status === 'error' && summary.message !== null && (
         <>
           <div role="alert" className="banner-error">
@@ -220,30 +232,38 @@ function UserDevices({
           )}
         </>
       )}
-      {user && (
-        <div className="user-summary">
-          <h2>{user.full_name ?? user.email ?? user.id}</h2>
-          <p>{user.email ?? '—'}</p>
-          <p>
-            {/* The status from the navigation state may be stale: shown only once verified. */}
-            {roleLabel(user.role)} · {verified ? <AccountStatus active={user.is_active} /> : '…'}
-          </p>
+      <div className="profile-card">
+        <ProfileAvatar size="lg" />
+        <div className="profile-info">
+          {user ? (
+            <>
+              <h2>{user.full_name ?? user.email ?? user.id}</h2>
+              {user.full_name && user.email && <p className="profile-email">{user.email}</p>}
+              <p className="tag-row">
+                {/* The status from the navigation state may be stale: shown only once verified. */}
+                <RoleTag role={user.role} /> {verified ? <AccountStatus active={user.is_active} /> : '…'}
+              </p>
+            </>
+          ) : (
+            <h2 className="profile-placeholder">Kullanıcı</h2>
+          )}
         </div>
-      )}
-      <p>
-        <Link to={`/admin/audit-logs?target_record_id=${userId}`}>Bu kullanıcıyla ilgili denetim kayıtları</Link>
-      </p>
-      {notice && (
-        <p role="status" className="banner-success">
-          {notice}
-        </p>
-      )}
+        <nav className="profile-actions" aria-label="Denetim kayıtları">
+          <Link to={`/admin/audit-logs?target_record_id=${userId}`} className="button-link">
+            Bu kullanıcıyla ilgili denetim kayıtları
+          </Link>
+          <Link to={`/admin/audit-logs?actor_user_id=${userId}`} className="button-link">
+            Bu kullanıcının yaptığı işlemler
+          </Link>
+        </nav>
+      </div>
+      {notice && <Notice text={notice} onClose={closeNotice} />}
 
-      <section aria-labelledby="devices-heading">
+      <section className="panel-section" aria-labelledby="devices-heading">
         <h3 id="devices-heading" ref={devicesHeadingRef} tabIndex={-1}>
           Kayıtlı cihazlar
         </h3>
-        {devices.status === 'loading' && <p role="status">Yükleniyor…</p>}
+        {devices.status === 'loading' && <p role="status" className="loading">Yükleniyor…</p>}
         {devices.status === 'error' && devices.message !== null && (
           <>
             <div role="alert" className="banner-error">
@@ -267,7 +287,7 @@ function UserDevices({
                   <tr>
                     <th scope="col">Cihaz adı</th>
                     <th scope="col">Cihaz kimliği</th>
-                    <th scope="col">Son giriş (UTC)</th>
+                    <th scope="col">Son giriş (TR saati)</th>
                     <th scope="col">Durum</th>
                     <th scope="col">İşlem</th>
                   </tr>
@@ -276,15 +296,20 @@ function UserDevices({
                   {devices.devices.map((device) => (
                     <tr key={device.device_id}>
                       <td>
-                        {device.device_name ?? '—'}
+                        <span title={device.device_name ?? undefined}>{friendlyDeviceName(device.device_name) ?? '—'}</span>
                         {isCurrentDevice(device) ? ' (bu cihaz)' : ''}
                       </td>
                       <td>
-                        <code>{device.device_id}</code>
+                        <code className="id-chip" title={device.device_id}>
+                          {shortId(device.device_id)}
+                        </code>
                       </td>
                       <td>
                         {device.last_login_at ? (
-                          <time dateTime={device.last_login_at}>{formatUtc(device.last_login_at)}</time>
+                          <>
+                            <time dateTime={device.last_login_at}>{formatTurkeyTime(device.last_login_at)}</time>
+                            <RelativeTime iso={device.last_login_at} />
+                          </>
                         ) : (
                           '—'
                         )}
@@ -292,7 +317,7 @@ function UserDevices({
                       <td>
                         {device.is_device_revoked ? (
                           <span className="status-pill status-off">
-                            İptal edildi {device.device_revoked_at ? formatUtc(device.device_revoked_at) : ''}
+                            İptal edildi {device.device_revoked_at ? formatTurkeyTime(device.device_revoked_at) : ''}
                           </span>
                         ) : device.has_session ? (
                           <span className="status-pill status-ok">Etkin oturum</span>
@@ -305,7 +330,7 @@ function UserDevices({
                           <button
                             type="button"
                             className="button-danger-outline"
-                            aria-label={`Yalnızca bu cihazı iptal et: ${device.device_name ?? device.device_id}`}
+                            aria-label={`Yalnızca bu cihazı iptal et: ${friendlyDeviceName(device.device_name) ?? device.device_id}`}
                             onClick={() => open({ kind: 'device', device })}
                           >
                             Yalnızca bu cihazı iptal et
@@ -324,7 +349,7 @@ function UserDevices({
         <h3 id="account-heading" ref={accountHeadingRef} tabIndex={-1}>
           Hesap işlemleri
         </h3>
-        {(summary.status === 'loading' || (user && !verified)) && <p role="status">Yükleniyor…</p>}
+        {(summary.status === 'loading' || (user && !verified)) && <p role="status" className="loading">Yükleniyor…</p>}
         {user &&
           verified &&
           (user.is_active ? (
@@ -345,7 +370,7 @@ function UserDevices({
               {isSelf && <p id="self-hint">{SELF_REVOKE_MESSAGE}</p>}
             </>
           ) : (
-            <button type="button" onClick={() => open({ kind: 'reactivate' })}>
+            <button type="button" className="button-primary" onClick={() => open({ kind: 'reactivate' })}>
               Hesabı yeniden etkinleştir
             </button>
           ))}
@@ -363,7 +388,7 @@ function UserDevices({
           returnFocus={returnFocus}
         >
           <p>
-            <strong>{dialog.device.device_name ?? 'Adsız cihaz'}</strong> ({dialog.device.device_id}) cihazındaki
+            <strong>{friendlyDeviceName(dialog.device.device_name) ?? 'Adsız cihaz'}</strong> ({shortId(dialog.device.device_id)}) cihazındaki
             oturum kapatılacak ve bu cihaz bir daha giriş yapamayacak. Kullanıcının hesabı ve diğer cihazları
             etkilenmez.
           </p>

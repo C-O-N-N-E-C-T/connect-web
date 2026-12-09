@@ -3,9 +3,15 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { ACCESS_DENIED_MESSAGE, isAccessDeniedState } from '../auth/accessDenied';
 import { SupplementaryDisclaimer } from './SupplementaryDisclaimer';
+import { BrandMark } from './BrandMark';
+import { ProfileAvatar } from './ProfileAvatar';
+import { SeismographBackground } from './SeismographBackground';
+import { roleLabel } from '../admin/labels';
 
 /**
- * Shared shell for every authenticated panel view. The disclaimer lives here so
+ * Shared shell for every authenticated panel view. Same look as the login screen (docs/DESIGN.md §4):
+ * gradient + grid background with the seismograph trace, a white card with the red top stripe, the
+ * CONNECT mark and the signed-in user with the profile symbol used in the mobile app. The disclaimer lives here so
  * no main view can omit it (AC-29: 100% of main layout views).
  */
 export function AppLayout({
@@ -19,7 +25,8 @@ export function AppLayout({
   children?: ReactNode;
 }) {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, session, role } = useAuth();
+  const email = session?.user?.email ?? null;
   const [loggingOut, setLoggingOut] = useState(false);
   const loggingOutRef = useRef(false);
   const location = useLocation();
@@ -49,20 +56,36 @@ export function AppLayout({
   }
 
   return (
-    <main className={wide ? 'main-wide' : undefined}>
-      <header>
-        <h1>{title}</h1>
-        <button type="button" onClick={handleLogout} disabled={loggingOut}>
-          {loggingOut ? 'Çıkış yapılıyor…' : 'Çıkış yap'}
-        </button>
-      </header>
-      <SupplementaryDisclaimer />
-      {accessDenied && (
-        <div role="alert" className="banner-error panel-banner">
-          {ACCESS_DENIED_MESSAGE}
-        </div>
-      )}
-      {children}
-    </main>
+    <div className="panel-screen">
+      <SeismographBackground />
+      <main className={wide ? 'main-wide' : undefined}>
+        <header className="panel-header">
+          <div className="panel-brand">
+            <BrandMark />
+            <div>
+              <p className="panel-system">CONNECT · Afet Koordinasyon Bilgi Sistemi</p>
+              <h1>{title}</h1>
+            </div>
+          </div>
+          <div className="panel-user">
+            <ProfileAvatar />
+            <div className="panel-user-text">
+              {email && <span className="panel-user-email">{email}</span>}
+              {role && <span className="panel-user-role">{roleLabel(role)}</span>}
+            </div>
+            <button type="button" onClick={handleLogout} disabled={loggingOut}>
+              {loggingOut ? 'Çıkış yapılıyor…' : 'Çıkış yap'}
+            </button>
+          </div>
+        </header>
+        <SupplementaryDisclaimer />
+        {accessDenied && (
+          <div role="alert" className="banner-error panel-banner">
+            {ACCESS_DENIED_MESSAGE}
+          </div>
+        )}
+        {children}
+      </main>
+    </div>
   );
 }
