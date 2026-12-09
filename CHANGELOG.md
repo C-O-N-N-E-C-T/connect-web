@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added
 - OSP-95: production `Dockerfile` (Vite build on Node 26 Alpine, then unprivileged nginx with SPA fallback and `/healthz`), allowlist `.dockerignore` and `nginx/default.conf`. Run together with the backend through connect-backend's `docker-compose.yml`.
+- OSP-95: Content-Security-Policy header with `connect-src` built from the `VITE_*` Supabase and API origins, `gzip_vary on`, and a CI `docker` job that builds the image and smoke-tests nginx.
 
 ## [0.4.0] - 2026-12-05
 

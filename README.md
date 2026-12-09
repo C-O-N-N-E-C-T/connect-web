@@ -87,6 +87,8 @@ docker run --rm -p 5173:8080 connect-web:local
 - The URLs are opened by the browser on the host, so use `localhost` / `127.0.0.1`, not `host.docker.internal`.
 - Publish on host port **5173**. The backend's `CORS_ORIGIN` and Supabase's auth `site_url` expect that origin.
 - nginx falls back to `index.html` for client-side routes (`/login`, `/admin/...`). A missing file under `/assets/` returns 404. `GET /healthz` returns `ok`.
+- **Content-Security-Policy** (`nginx/security-headers.conf`): only same-origin scripts, styles and fonts; `connect-src` is `'self'` plus the origins of `VITE_SUPABASE_URL` and `VITE_API_BASE_URL`, written into the image at build time. A value that is not a plain `http(s)://host[:port][/path]` URL stops the build. If the app ever loads a third-party resource or uses Supabase Realtime (`wss:`), extend the policy there.
+- gzip responses carry `Vary: Accept-Encoding`. CI (`docker` job) builds the image and smoke-tests these headers, the SPA fallback and `/healthz`.
 - `.dockerignore` keeps `.env*` files out of the build, because Vite would otherwise read them.
 
 ## Auth session mode
