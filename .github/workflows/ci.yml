@@ -57,3 +57,41 @@ jobs:
           VITE_API_BASE_URL: http://localhost:3000
           VITE_AUTH_SESSION_MODE: real
         run: npm run build
+
+  docker:
+    # OSP-95: build the production image and smoke-test nginx, so a broken Dockerfile or nginx
+    # config fails the PR. Placeholder VITE_* values only; the image is not pushed.
+    name: docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: |
+          docker build -t connect-web:ci \
+            --build-arg VITE_SUPABASE_URL=https://ci-placeholder.supabase.co \
+            --build-arg VITE_SUPABASE_ANON_KEY=ci-placeholder-anon-key \
+            --build-arg VITE_API_BASE_URL=http://localhost:3000 \
+            .
+
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          docker run -d --name web -p 8080:8080 connect-web:ci
+          trap 'docker logs web || true' EXIT
+          for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/healthz
+          # SPA fallback: a client-side route is served as index.html.
+          curl -fsS http://127.0.0.1:8080/admin/users | grep -q '<div id="root">'
+          # A missing hashed asset is a 404, never index.html.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/assets/missing.js)" = 404
+          # CSP carries the build-time origins; gzip responses vary on Accept-Encoding.
+          headers=$(curl -fsS -o /dev/null -D - -H 'Accept-Encoding: gzip' http://127.0.0.1:8080/login)
+          echo "$headers"
+          grep -qi "^content-security-policy:.*connect-src 'self' https://ci-placeholder.supabase.co http://localhost:3000;" <<<"$headers"
+          grep -qi '^x-frame-options: DENY' <<<"$headers"
+          grep -qi '^vary: accept-encoding' <<<"$headers"
