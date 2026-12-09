@@ -34,3 +34,14 @@ export function actionTypeLabel(actionType: string): string | null {
     ? ACTION_TYPE_LABELS[actionType as AuditActionType]
     : null;
 }
+
+/**
+ * Action types in groups for the filter select (`<optgroup>`): a list of 12 short headings is easier
+ * to scan than one alphabetical list. Every type is in exactly one group (labels.test.ts).
+ */
+export const ACTION_TYPE_GROUPS: ReadonlyArray<{ label: string; types: readonly AuditActionType[] }> = [
+  { label: 'Oturum', types: ['LOGIN', 'LOGOUT', 'LOGIN_REJECTED'] },
+  { label: 'Hesap ve cihaz yönetimi', types: ['USER_CREATED', 'ACCOUNT_DISABLED', 'USER_REACTIVATED', 'DEVICE_REVOKED'] },
+  { label: 'Kazazede kayıtları', types: ['VICTIM_LIST_VIEW', 'VICTIM_VIEW', 'VICTIM_UPDATE'] },
+  { label: 'Sistem', types: ['OBSERVATION_SYNC', 'RETENTION_PURGE'] },
+];

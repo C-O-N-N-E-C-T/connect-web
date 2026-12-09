@@ -15,6 +15,7 @@ import { SupplementaryDisclaimer } from '../components/SupplementaryDisclaimer';
 import { SeismographBackground } from '../components/SeismographBackground';
 import { BrandMark } from '../components/BrandMark';
 import { EyeIcon, EyeOffIcon } from '../components/icons';
+import { useDocumentTitle } from '../components/useDocumentTitle';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -25,6 +26,7 @@ export function validateLoginForm(email: string, password: string): string | nul
 }
 
 export function LoginPage() {
+  useDocumentTitle('Giriş');
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

@@ -8,6 +8,8 @@ import { useAdminApi } from '../../admin/AdminApiContext';
 import { adminErrorMessage, DUPLICATE_EMAIL_MESSAGE } from '../../admin/adminErrors';
 import { ROLE_LABELS } from '../../admin/labels';
 import { Dialog } from '../../components/Dialog';
+import { EyeIcon, EyeOffIcon } from '../../components/icons';
+import { ProfileAvatar } from '../../components/ProfileAvatar';
 import { CREATABLE_ROLES, isCreatableRole, type CreateUserResponse } from '../../services/adminApi';
 
 type Field = 'full_name' | 'email' | 'password' | 'role';
@@ -30,6 +32,7 @@ export function CreateUserDialog({
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const refs = {
     full_name: useRef<HTMLInputElement>(null),
     email: useRef<HTMLInputElement>(null),
@@ -114,7 +117,10 @@ export function CreateUserDialog({
         if (!pending) onClose();
       }}
     >
-      <h2 id={titleId}>Yeni kullanıcı oluştur</h2>
+      <div className="modal-title">
+        <ProfileAvatar />
+        <h2 id={titleId}>Yeni kullanıcı oluştur</h2>
+      </div>
       <form noValidate onSubmit={handleSubmit}>
         <label htmlFor={`${id}-full_name`}>Ad Soyad</label>
         <input ref={refs.full_name} type="text" autoComplete="off" maxLength={100} {...field('full_name')} />
@@ -125,7 +131,19 @@ export function CreateUserDialog({
         {errorText('email')}
 
         <label htmlFor={`${id}-password`}>Geçici şifre</label>
-        <input ref={refs.password} type="password" autoComplete="new-password" {...field('password')} />
+        {/* Same show / hide control as the login screen. */}
+        <div className="password-field">
+          <input ref={refs.password} type={showPassword ? 'text' : 'password'} autoComplete="new-password" {...field('password')} />
+          <button
+            type="button"
+            className="password-toggle"
+            aria-label={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword((visible) => !visible)}
+          >
+            {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+          </button>
+        </div>
         {errorText('password')}
 
         <label htmlFor={`${id}-role`}>Rol</label>
@@ -153,7 +171,7 @@ export function CreateUserDialog({
           <button type="button" className="button-secondary" onClick={onClose} disabled={pending}>
             Vazgeç
           </button>
-          <button type="submit" disabled={pending}>
+          <button type="submit" className="button-primary" disabled={pending}>
             {pending ? 'Oluşturuluyor…' : 'Oluştur'}
           </button>
         </div>

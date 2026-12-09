@@ -1,9 +1,10 @@
 /**
  * OSP-72: audit-log filters in the URL (`?action_type&actor_user_id&target_record_id&from&to&page`)
- * and the form draft. Times are UTC; `from` and `to` are inclusive (backend >= / <=).
+ * and the form draft. The URL and the backend use UTC; the form uses Turkey time (lib/turkeyTime).
+ * `from` and `to` are inclusive (backend >= / <=).
  */
 import { isAuditActionType, type AuditActionType, type AuditLogFilters } from '../services/adminApi';
-import { isoToUtcInput, utcInputToIso } from '../lib/formatUtc';
+import { isoToTurkeyInput, turkeyInputToIso } from '../lib/turkeyTime';
 import { readPage } from './pagination';
 
 /** Same shape zod 3 `z.string().uuid()` accepts. */
@@ -11,8 +12,8 @@ export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0
 /** What zod 3 `z.string().datetime()` accepts: seconds required, optional fraction, `Z` only. */
 const ISO_Z_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
-export const INVALID_UUID_MESSAGE = 'Geçerli bir kimlik (UUID) girin.';
-export const INVALID_DATE_MESSAGE = 'Geçerli bir tarih ve saat girin.';
+export const INVALID_UUID_MESSAGE = 'Listeden bir kullanıcı seçin ya da geçerli bir kayıt kimliği yapıştırın.';
+export const INVALID_DATE_MESSAGE = 'Tarihi GG.AA.YYYY SS:dd biçiminde girin (ör. 26.11.2026 13:30).';
 export const RANGE_MESSAGE = 'Bitiş zamanı başlangıçtan önce olamaz.';
 
 const KEYS = ['action_type', 'actor_user_id', 'target_record_id', 'from', 'to'] as const;
@@ -71,7 +72,11 @@ export function readAuditSearch(params: URLSearchParams): {
   return { filters, page, canonical, changed: canonical.toString() !== params.toString() };
 }
 
-/** Form state; `from` / `to` are datetime-local strings read as UTC. */
+/**
+ * Form state. `actor_user_id` / `target_record_id` hold the id chosen in the user picker, or the text
+ * typed there (a pasted UUID is valid, a name that was not picked is not). `from` / `to` are
+ * `GG.AA.YYYY SS:dd` strings in Turkey time (the time is optional).
+ */
 export interface AuditFilterDraft {
   action_type: '' | AuditActionType;
   actor_user_id: string;
@@ -93,8 +98,8 @@ export function draftFromFilters(filters: AuditLogFilters): AuditFilterDraft {
     action_type: filters.action_type ?? '',
     actor_user_id: filters.actor_user_id ?? '',
     target_record_id: filters.target_record_id ?? '',
-    from: isoToUtcInput(filters.from),
-    to: isoToUtcInput(filters.to),
+    from: isoToTurkeyInput(filters.from),
+    to: isoToTurkeyInput(filters.to),
   };
 }
 
@@ -118,7 +123,7 @@ export function validateDraft(
   ] as const) {
     const value = draft[key].trim();
     if (value === '') continue;
-    const iso = utcInputToIso(value, edge);
+    const iso = turkeyInputToIso(value, edge);
     if (iso) filters[key] = iso;
     else errors[key] = INVALID_DATE_MESSAGE;
   }

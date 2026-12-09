@@ -95,7 +95,7 @@ describe('validateDraft', () => {
   });
 
   it('reports a bad UUID and a bad date', () => {
-    const result = validateDraft({ ...EMPTY_DRAFT, actor_user_id: 'x', target_record_id: 'y', from: '2026-02-30T10:00' });
+    const result = validateDraft({ ...EMPTY_DRAFT, actor_user_id: 'x', target_record_id: 'y', from: '30.02.2026 10:00' });
     expect(result).toEqual({
       ok: false,
       errors: { actor_user_id: INVALID_UUID_MESSAGE, target_record_id: INVALID_UUID_MESSAGE, from: INVALID_DATE_MESSAGE },
@@ -103,21 +103,28 @@ describe('validateDraft', () => {
   });
 
   it('reports an end before the start on `to`', () => {
-    const result = validateDraft({ ...EMPTY_DRAFT, from: '2026-11-26T10:30', to: '2026-11-26T10:29' });
+    const result = validateDraft({ ...EMPTY_DRAFT, from: '26.11.2026 10:30', to: '26.11.2026 10:29' });
     expect(result).toEqual({ ok: false, errors: { to: RANGE_MESSAGE } });
   });
 
-  it('makes the end inclusive to the end of the minute', () => {
-    const result = validateDraft({ ...EMPTY_DRAFT, from: '2026-11-26T10:30', to: '2026-11-26T10:30', actor_user_id: ` ${A} ` });
+  it('reads the form in Turkey time and makes the end inclusive to the end of the minute', () => {
+    const result = validateDraft({ ...EMPTY_DRAFT, from: '26.11.2026 13:30', to: '26.11.2026 13:30', actor_user_id: ` ${A} ` });
     expect(result).toEqual({
       ok: true,
       filters: { actor_user_id: A, from: '2026-11-26T10:30:00.000Z', to: '2026-11-26T10:30:59.999999Z' },
     });
   });
 
-  it('draftFromFilters shows the filters in the form', () => {
+  it('rejects a name typed in the picker but not chosen from the list', () => {
+    expect(validateDraft({ ...EMPTY_DRAFT, actor_user_id: 'Ayşe' })).toEqual({
+      ok: false,
+      errors: { actor_user_id: INVALID_UUID_MESSAGE },
+    });
+  });
+
+  it('draftFromFilters shows the filters in the form in Turkey time', () => {
     expect(
       draftFromFilters({ action_type: 'LOGIN', from: '2026-11-26T10:30:00.000Z', to: '2026-11-26T10:45:59.999Z' }),
-    ).toEqual({ ...EMPTY_DRAFT, action_type: 'LOGIN', from: '2026-11-26T10:30', to: '2026-11-26T10:45' });
+    ).toEqual({ ...EMPTY_DRAFT, action_type: 'LOGIN', from: '26.11.2026 13:30', to: '26.11.2026 13:45' });
   });
 });

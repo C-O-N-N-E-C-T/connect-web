@@ -1,44 +1,45 @@
 /**
  * OSP-72 QA: contract and time-zone checks of the audit filters. Run with different TZ values
- * (e.g. `TZ=Pacific/Auckland npx vitest run`, `TZ=America/Los_Angeles ...`): every expectation is
- * in UTC and must not depend on the machine zone.
+ * (e.g. `TZ=Pacific/Auckland npx vitest run`, `TZ=America/Los_Angeles ...`): the form is in Turkey
+ * time (fixed UTC+3), the URL / backend in UTC, and neither may depend on the machine zone.
  */
 import { describe, expect, it } from 'vitest';
 import { readAuditSearch, validateDraft, writeAuditSearch, EMPTY_DRAFT } from './auditFilters';
 import { readPage } from './pagination';
-import { formatUtc, isoToUtcInput, utcInputToIso } from '../lib/formatUtc';
+import { formatTurkeyTime, isoToTurkeyInput, turkeyInputToIso } from '../lib/turkeyTime';
 
 const draft = (from: string, to: string) => ({ ...EMPTY_DRAFT, from, to });
 
-describe('UTC conversion is time-zone independent', () => {
+describe('Turkey time conversion is machine-zone independent', () => {
   it.each([
     // US DST gap (02:30 local does not exist in Los Angeles on 2026-03-08)
-    ['2026-03-08T02:30', '2026-03-08T02:30:00.000Z', '2026-03-08T02:30:59.999999Z'],
+    ['08.03.2026 02:30', '2026-03-07T23:30:00.000Z', '2026-03-07T23:30:59.999999Z'],
     // NZ DST overlap (02:30 local exists twice in Auckland on 2026-04-05)
-    ['2026-04-05T02:30', '2026-04-05T02:30:00.000Z', '2026-04-05T02:30:59.999999Z'],
+    ['05.04.2026 02:30', '2026-04-04T23:30:00.000Z', '2026-04-04T23:30:59.999999Z'],
     // midnight / new year / leap day edges
-    ['2026-12-31T23:59', '2026-12-31T23:59:00.000Z', '2026-12-31T23:59:59.999999Z'],
-    ['2028-02-29T00:00', '2028-02-29T00:00:00.000Z', '2028-02-29T00:00:59.999999Z'],
+    ['31.12.2026 23:59', '2026-12-31T20:59:00.000Z', '2026-12-31T20:59:59.999999Z'],
+    ['01.01.2027 00:00', '2026-12-31T21:00:00.000Z', '2026-12-31T21:00:59.999999Z'],
+    ['29.02.2028 00:00', '2028-02-28T21:00:00.000Z', '2028-02-28T21:00:59.999999Z'],
   ])('%s -> start %s, end %s', (input, start, end) => {
-    expect(utcInputToIso(input, 'start')).toBe(start);
-    expect(utcInputToIso(input, 'end')).toBe(end);
-    expect(isoToUtcInput(start)).toBe(input);
-    expect(isoToUtcInput(end)).toBe(input);
+    expect(turkeyInputToIso(input, 'start')).toBe(start);
+    expect(turkeyInputToIso(input, 'end')).toBe(end);
+    expect(isoToTurkeyInput(start)).toBe(input);
+    expect(isoToTurkeyInput(end)).toBe(input);
   });
 
-  it('formatUtc never rounds up to the next second / day', () => {
-    expect(formatUtc('2026-12-31T23:59:59.999Z')).toBe('2026-12-31 23:59:59 UTC');
-    expect(formatUtc('2026-11-26T00:00:00+03:00')).toBe('2026-11-25 21:00:00 UTC');
+  it('formatTurkeyTime never rounds up to the next second / day', () => {
+    expect(formatTurkeyTime('2026-12-31T20:59:59.999Z')).toBe('31.12.2026 23:59:59');
+    expect(formatTurkeyTime('2026-11-26T00:00:00+03:00')).toBe('26.11.2026 00:00:00');
   });
 
   it('rejects dates that do not exist, in any zone', () => {
-    expect(utcInputToIso('2026-02-29T00:00', 'start')).toBeNull();
-    expect(utcInputToIso('2026-04-31T10:00', 'end')).toBeNull();
-    expect(utcInputToIso('2026-01-01T24:00', 'end')).toBeNull();
+    expect(turkeyInputToIso('29.02.2026 00:00', 'start')).toBeNull();
+    expect(turkeyInputToIso('31.04.2026 10:00', 'end')).toBeNull();
+    expect(turkeyInputToIso('01.01.2026 24:00', 'end')).toBeNull();
   });
 
   it('from == to (same minute) is a valid one-minute window', () => {
-    const result = validateDraft(draft('2026-11-26T10:00', '2026-11-26T10:00'));
+    const result = validateDraft(draft('26.11.2026 13:00', '26.11.2026 13:00'));
     expect(result).toEqual({ ok: true, filters: { from: '2026-11-26T10:00:00.000Z', to: '2026-11-26T10:00:59.999999Z' } });
   });
 });
@@ -85,9 +86,9 @@ describe('contract with connect-backend zod 3.25 (z.string().datetime())', () =>
   // Fixed in OSP-72 (QA, was a bug): `to` is inclusive (`created_at <= to`) and Postgres timestamptz has MICROsecond
   // precision, but the end of the minute is sent as `:59.999Z`. A row written at
   // 10:00:59.9995 is outside the chosen minute filter. zod accepts any fraction length, so the
-  // fix is `${base}:59.999999Z` in formatUtc.ts utcInputToIso('end').
+  // fix is `${base}:59.999999Z` in turkeyTime.ts turkeyInputToIso('end').
   it('end of minute covers the last microsecond (Postgres precision)', () => {
-    const end = utcInputToIso('2026-11-26T10:00', 'end');
+    const end = turkeyInputToIso('26.11.2026 13:00', 'end');
     expect(end).toBe('2026-11-26T10:00:59.999999Z');
   });
 
